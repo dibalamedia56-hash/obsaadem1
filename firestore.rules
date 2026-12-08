@@ -1,0 +1,255 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email in ['dibalamedia56@gmail.com', 'obsaadem65@gmail.com'] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isSafeUrl(val) {
+      return val is string && val.size() >= 1 && val.size() <= 1000 &&
+        (val.matches('^https://.*') || val.matches('^/src/assets/images/.*') || val.matches('^/assets/aistudio/.*'));
+    }
+
+    function isOptionalSafeUrl(val) {
+      return val is string && (val == '' || isSafeUrl(val));
+    }
+
+    // Validation Blueprints
+    function isValidSiteProfile(data) {
+      return data.keys().hasAll([
+          'name', 'headline', 'tagline', 'heroIntro', 'profileImageUrl',
+          'aboutHeading', 'aboutBio1', 'aboutBio2', 'aboutVision', 'contactEmail', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'headline', 'tagline', 'heroIntro', 'profileImageUrl',
+          'aboutHeading', 'aboutBio1', 'aboutBio2', 'aboutVision', 'contactEmail', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 160 &&
+        data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 160 &&
+        data.heroIntro is string && data.heroIntro.size() >= 1 && data.heroIntro.size() <= 500 &&
+        isOptionalSafeUrl(data.profileImageUrl) &&
+        data.aboutHeading is string && data.aboutHeading.size() >= 1 && data.aboutHeading.size() <= 200 &&
+        data.aboutBio1 is string && data.aboutBio1.size() >= 1 && data.aboutBio1.size() <= 1000 &&
+        data.aboutBio2 is string && data.aboutBio2.size() >= 1 && data.aboutBio2.size() <= 1000 &&
+        data.aboutVision is string && data.aboutVision.size() >= 1 && data.aboutVision.size() <= 1000 &&
+        data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 160 &&
+        data.contactEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'year', 'summary', 'description',
+          'deliverables', 'impact', 'image', 'imageAlt', 'order', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'year', 'summary', 'description',
+          'deliverables', 'impact', 'image', 'imageAlt', 'url', 'urlLabel', 'order', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.category in ['Artificial Intelligence', 'Digital Media', 'Social Platform', 'Web Development', 'Innovation'] &&
+        data.year is string && data.year.size() >= 2 && data.year.size() <= 12 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 2500 &&
+        data.deliverables is list && data.deliverables.size() >= 1 && data.deliverables.size() <= 8 &&
+        data.deliverables[0] is string && data.deliverables[0].size() <= 80 &&
+        data.impact is string && data.impact.size() >= 1 && data.impact.size() <= 400 &&
+        isSafeUrl(data.image) &&
+        data.imageAlt is string && data.imageAlt.size() >= 1 && data.imageAlt.size() <= 300 &&
+        (!('url' in data) || isOptionalSafeUrl(data.url)) &&
+        (!('urlLabel' in data) || (data.urlLabel is string && data.urlLabel.size() <= 60)) &&
+        data.order is int && data.order >= 0 && data.order <= 1000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'date', 'readTime', 'excerpt', 'keyTakeaway', 'paragraphs', 'order', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'date', 'readTime', 'excerpt', 'keyTakeaway', 'paragraphs', 'order', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 40 &&
+        data.readTime is string && data.readTime.size() >= 1 && data.readTime.size() <= 30 &&
+        data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 500 &&
+        data.keyTakeaway is string && data.keyTakeaway.size() >= 1 && data.keyTakeaway.size() <= 500 &&
+        data.paragraphs is list && data.paragraphs.size() >= 1 && data.paragraphs.size() <= 20 &&
+        data.paragraphs[0] is string && data.paragraphs[0].size() <= 3000 &&
+        data.order is int && data.order >= 0 && data.order <= 1000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidGalleryPlate(data) {
+      return data.keys().hasAll([
+          'title', 'medium', 'year', 'cameraNote', 'caption', 'imageAlt', 'span', 'isVectorPlate', 'order', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'medium', 'year', 'cameraNote', 'caption', 'image', 'imageAlt', 'span', 'isVectorPlate', 'order', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.medium is string && data.medium.size() >= 1 && data.medium.size() <= 100 &&
+        data.year is string && data.year.size() >= 2 && data.year.size() <= 12 &&
+        data.cameraNote is string && data.cameraNote.size() >= 1 && data.cameraNote.size() <= 100 &&
+        data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 500 &&
+        (!('image' in data) || isOptionalSafeUrl(data.image)) &&
+        data.imageAlt is string && data.imageAlt.size() >= 1 && data.imageAlt.size() <= 300 &&
+        data.span in ['wide', 'tall', 'standard'] &&
+        data.isVectorPlate is bool &&
+        data.order is int && data.order >= 0 && data.order <= 1000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSocialLink(data) {
+      return data.keys().hasAll(['platform', 'iconKey', 'handle', 'focus', 'url', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['platform', 'iconKey', 'handle', 'focus', 'url', 'order', 'updatedAt']) &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 60 &&
+        data.iconKey in ['snapchat', 'facebook', 'tiktok', 'youtube', 'x', 'instagram', 'globe'] &&
+        data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 100 &&
+        data.focus is string && data.focus.size() >= 1 && data.focus.size() <= 250 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 1000 &&
+        data.url.matches('^https://.*') &&
+        data.order is int && data.order >= 0 && data.order <= 1000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'topic', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'topic', 'message', 'status', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 100 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 2500 &&
+        data.status == 'new' &&
+        data.createdAt == request.time;
+    }
+
+    function isValidContactMessageAdminUpdate(data) {
+      return data.keys().hasAll(['name', 'email', 'topic', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'topic', 'message', 'status', 'createdAt']) &&
+        data.status in ['new', 'reviewed'] &&
+        data.name == existing().name &&
+        data.email == existing().email &&
+        data.topic == existing().topic &&
+        data.message == existing().message &&
+        data.createdAt == existing().createdAt;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // Admin registry (non-writable from client)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Site profile settings (single document 'profile')
+    match /siteSettings/{docId} {
+      allow get: if isValidId(docId) && docId == 'profile';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(docId) && docId == 'profile' && isValidSiteProfile(incoming());
+      allow update: if isAdmin() && isValidId(docId) && docId == 'profile' && isValidSiteProfile(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'headline', 'tagline', 'heroIntro', 'profileImageUrl',
+          'aboutHeading', 'aboutBio1', 'aboutBio2', 'aboutVision', 'contactEmail', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Projects collection
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming());
+      allow update: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'year', 'summary', 'description',
+          'deliverables', 'impact', 'image', 'imageAlt', 'url', 'urlLabel', 'order', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Articles collection
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(articleId) && isValidArticle(incoming());
+      allow update: if isAdmin() && isValidId(articleId) && isValidArticle(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'date', 'readTime', 'excerpt', 'keyTakeaway', 'paragraphs', 'order', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    // Portfolio Gallery collection
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(itemId) && isValidGalleryPlate(incoming());
+      allow update: if isAdmin() && isValidId(itemId) && isValidGalleryPlate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'medium', 'year', 'cameraNote', 'caption', 'image', 'imageAlt', 'span', 'isVectorPlate', 'order', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // Social Media Links collection
+    match /socialLinks/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(linkId) && isValidSocialLink(incoming());
+      allow update: if isAdmin() && isValidId(linkId) && isValidSocialLink(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'platform', 'iconKey', 'handle', 'focus', 'url', 'order', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(linkId);
+    }
+
+    // Contact Messages (PII protected: public create only, admin read/update/delete)
+    match /contactMessages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming());
+      allow update: if isAdmin() && isValidId(messageId) && isValidContactMessageAdminUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}
